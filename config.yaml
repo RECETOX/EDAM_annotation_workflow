@@ -1,0 +1,66 @@
+# ===========================================================================
+# End-to-end Galaxy wrapper download + EDAM annotation workflow
+#
+# Every relative path in this file is resolved against the folder that
+# contains this file, so the whole workflow folder can be moved anywhere.
+# CLI flags override the values below (run with --help to see them).
+# ===========================================================================
+
+# TSV exported from the Galaxy tool-suite curation.
+# Required columns: "Suite ID", "Suite source", "Suite parsed folder".
+curated_tools_tsv: curated_tools.tsv
+
+# Output locations (created automatically).
+tools_dir: tools
+results_dir: results
+# Cache for repository tarballs / GitHub API replies.
+# Safe to delete; a re-run re-downloads only what is missing.
+cache_dir: .cache
+
+github:
+  # auto    : REST API when github.token is set, tarball stream otherwise
+  # tarball : stream the repository tarball, write ONLY *.xml files to disk
+  #           (no git clone, nothing else is extracted)
+  # api     : list the repository tree with the REST API and download only
+  #           the *.xml files (needs a token for more than 60 requests/hour)
+  mode: auto
+  token: ""            # optional, raises the API rate limit 60/h -> 5000/h
+  exclude_dirs:        # never extracted or scanned for tool XMLs
+    - test-data
+    - test_data
+  # Keep the downloaded repository archives in cache_dir/tarballs after the
+  # download stage. false keeps the folder small: archives are shared by all
+  # suites of the same repository during the run and deleted at the end.
+  keep_tarballs: false
+
+mcp:
+  # Command that starts the EDAM MCP server over stdio.
+  # "auto" -> resolved from server_dir: the venv console script first, then
+  #           "<python> -m edam_mcp.main".
+  command: auto
+  args: []             # extra args, only used with an explicit command
+  # edam-mcp checkout (the folder that contains the edam_mcp/ package).
+  # Leave empty to auto-detect: $EDAM_MCP_DIR, ./edammcp, ../edammcp,
+  # ~/edammcp, or the virtualenv owning an 'edam-mcp' executable on PATH.
+  server_dir: ""
+  # Interpreter for "-m edam_mcp.main"; "auto" -> <server_dir>/.venv/bin/python
+  python: auto
+  env: {}              # extra environment variables for the server process
+  tool: map_to_edam_concept_tool
+  timeout: 900         # seconds per MCP call (first call builds embeddings)
+
+annotation:
+  # Minimum confidence reported by the MCP mapping tool.
+  min_confidence: 0.39
+  # Matches requested per tool (the MCP tool accepts 1-20).
+  max_results: 20
+  # Terms kept per EDAM concept type, best first.
+  per_type:
+    Topic: 7
+    Operation: 7
+    Data: 5
+    Format: 5
+  include_identifier: false
+  # true  -> only wrappers without any EDAM term in their XML are annotated
+  # false -> every wrapper is sent to the MCP server
+  skip_tools_with_edam: true
